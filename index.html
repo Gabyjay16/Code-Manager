@@ -1,0 +1,782 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Matricule Header Coder - Web Pro</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- SheetJS for Excel processing -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #f8fafc; }
+        .hidden-view { display: none !important; }
+        .glass-panel { background: white; border-radius: 12px; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06); }
+        /* Custom scrollbar for history */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #f1f1f1; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+        
+        .history-item { padding: 0.5rem; border-radius: 0.375rem; cursor: pointer; transition: background-color 0.2s; margin-bottom: 0.25rem; border: 1px solid transparent; }
+        .history-item:hover { background-color: #e2e8f0; border-color: #cbd5e1; }
+    </style>
+</head>
+<body class="h-screen w-screen overflow-hidden text-slate-800 flex flex-col">
+
+    <!-- Toast Notification Container -->
+    <div id="toast-container" class="fixed top-5 left-1/2 transform -translate-x-1/2 z-50 flex flex-col gap-2"></div>
+
+    <!-- STARTUP SCREEN -->
+    <div id="startup-view" class="flex-1 flex items-center justify-center bg-slate-100">
+        <div class="glass-panel p-10 w-full max-w-lg text-center">
+            <h1 class="text-3xl font-bold text-slate-800 mb-2">Header Code Assigner</h1>
+            <p class="text-slate-500 mb-8">Fast coding for student records</p>
+
+            <div class="space-y-6 text-left">
+                <!-- File Input -->
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">1. Select Excel File</label>
+                    <input type="file" id="file-input" accept=".xlsx, .xls" class="block w-full text-sm text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 cursor-pointer border border-slate-300 rounded-md p-1" />
+                </div>
+
+                <div class="grid grid-cols-2 gap-4">
+                    <!-- Academic Year -->
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700 mb-1">2. Academic Year</label>
+                        <input type="text" id="entry-year" placeholder="e.g. 24 or 25" class="w-full border border-slate-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                    </div>
+                    <!-- Starting Code -->
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700 mb-1">3. Starting Code</label>
+                        <input type="text" id="entry-code" placeholder="e.g. P001" class="w-full border border-slate-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                    </div>
+                </div>
+
+                <button id="btn-start" onclick="app.startSession()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-4 rounded-lg transition-colors mt-4">
+                    Start Session
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MAIN WORK SCREEN -->
+    <div id="main-view" class="hidden-view flex-1 flex flex-col h-full bg-slate-50">
+        <!-- Header -->
+        <header class="bg-white shadow-sm px-6 py-4 flex justify-between items-center shrink-0">
+            <div class="flex gap-8">
+                <div class="text-lg font-semibold text-slate-700">Year: <span id="stat-year" class="text-blue-600">--</span></div>
+                <div class="text-lg font-semibold text-slate-700">Next Code: <span id="stat-code" class="text-emerald-600">---</span></div>
+            </div>
+            <div class="text-md font-medium text-slate-500">
+                Processed: <span id="stat-processed" class="text-slate-800">0</span> / <span id="stat-total" class="text-slate-800">0</span>
+            </div>
+        </header>
+
+        <!-- Body -->
+        <div class="flex-1 flex overflow-hidden p-4 gap-4">
+            
+            <!-- Left: History -->
+            <div class="w-72 glass-panel flex flex-col shrink-0 overflow-hidden">
+                <div class="bg-slate-100 px-4 py-3 border-b font-semibold text-sm text-slate-700 flex justify-between items-center">
+                    <span>History (Last 20)</span>
+                    <span class="text-xs text-slate-400 font-normal">Click to edit</span>
+                </div>
+                <div id="history-container" class="flex-1 overflow-y-auto p-4 text-sm font-mono flex flex-col gap-1 text-slate-600">
+                    <!-- History items go here -->
+                </div>
+            </div>
+
+            <!-- Center: Action Area -->
+            <div class="flex-1 glass-panel flex flex-col relative overflow-hidden">
+                <!-- Search UI -->
+                <div id="search-container" class="flex-1 flex flex-col items-center justify-center p-8 transition-all">
+                    <h2 class="text-2xl font-bold text-slate-700 mb-6">Scan or Type Matricule</h2>
+                    <input type="text" id="entry-search" class="w-full max-w-lg text-center text-4xl font-bold tracking-wider border-2 border-slate-300 rounded-xl px-4 py-4 focus:outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-100 transition-all uppercase" placeholder="Enter Matricule..." autocomplete="off"/>
+                    <p id="lbl-status" class="mt-4 text-lg font-medium text-slate-500 h-6"></p>
+                </div>
+
+                <!-- Resolution UI (Hidden by default) -->
+                <div id="resolution-container" class="hidden-view absolute inset-0 bg-white p-8 flex flex-col items-center justify-center overflow-y-auto z-10">
+                    <h2 id="resolution-title" class="text-2xl font-bold text-amber-500 mb-2">Conflicts Found</h2>
+                    <p id="resolution-subtitle" class="text-slate-500 mb-6">Please resolve the issue to continue.</p>
+                    
+                    <div id="resolution-options" class="w-full max-w-xl flex flex-col gap-3 mb-8">
+                        <!-- Dynamic buttons go here -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right: Settings & Tools -->
+            <div class="w-56 glass-panel flex flex-col shrink-0 p-4">
+                <h3 class="font-bold text-slate-700 mb-4 border-b pb-2">Settings & Tools</h3>
+                
+                <div class="flex items-center gap-2 mb-6 cursor-pointer">
+                    <input type="checkbox" id="cb-auto-match" class="w-4 h-4 text-blue-600 rounded border-slate-300 cursor-pointer" />
+                    <label for="cb-auto-match" class="text-sm font-medium text-slate-700 cursor-pointer select-none">Auto-match Exact Year</label>
+                </div>
+
+                <div class="flex flex-col gap-3 mt-auto">
+                    <button id="btn-voice" onclick="app.toggleVoice()" class="w-full bg-slate-600 hover:bg-slate-700 text-white font-medium py-2 px-4 rounded-lg transition-colors flex items-center justify-center gap-2">
+                        🎤 Voice: OFF
+                    </button>
+
+                    <button id="btn-tts" onclick="app.toggleTts()" class="w-full bg-indigo-500 hover:bg-indigo-600 text-white font-medium py-2 px-4 rounded-lg transition-colors shadow-sm flex items-center justify-center gap-2">
+                        🔊 Speak Back: OFF
+                    </button>
+
+                    <button onclick="app.undoAction()" class="w-full bg-amber-500 hover:bg-amber-600 text-white font-medium py-2 px-4 rounded-lg transition-colors shadow-sm mt-4">
+                        ↺ Undo Last
+                    </button>
+
+                    <button onclick="app.exportFile()" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 px-4 rounded-lg transition-colors shadow-sm mt-2">
+                        ⬇ Export Updated File
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- APPLICATION LOGIC -->
+    <script>
+        const app = {
+            // State
+            workbook: null,
+            sheetName: null,
+            aoa: [], // Excel data as Array of Arrays
+            dataCache: [], // Parsed for easy searching
+            matColIdx: -1,
+            codeColIdx: -1,
+            fileName: "",
+            
+            sessionYear: "",
+            currentCode: "",
+            
+            undoStack: [],
+            historyLogs: [],
+            processedCount: 0,
+            totalRecords: 0,
+
+            // Voice
+            recognition: null,
+            isListening: false,
+            isTtsEnabled: false,
+
+            // Elements
+            views: {
+                startup: document.getElementById('startup-view'),
+                main: document.getElementById('main-view'),
+                search: document.getElementById('search-container'),
+                resolution: document.getElementById('resolution-container')
+            },
+            els: {
+                searchInput: document.getElementById('entry-search'),
+                status: document.getElementById('lbl-status'),
+                resTitle: document.getElementById('resolution-title'),
+                resSubtitle: document.getElementById('resolution-subtitle'),
+                resOptions: document.getElementById('resolution-options'),
+                history: document.getElementById('history-container')
+            },
+
+            // Initialization
+            init() {
+                // Listen for Enter key on search
+                this.els.searchInput.addEventListener('keyup', (e) => {
+                    if (e.key === 'Enter') this.handleSearch();
+                });
+
+                // Init Web Speech API if available
+                const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+                if (SpeechRecognition) {
+                    this.recognition = new SpeechRecognition();
+                    this.recognition.continuous = true;
+                    this.recognition.interimResults = false;
+                    this.recognition.lang = 'en-US';
+
+                    this.recognition.onresult = (event) => {
+                        const transcript = event.results[event.results.length - 1][0].transcript;
+                        
+                        // Map spoken words to actual numbers (e.g., "zero three one" -> "031")
+                        const map = {
+                            'zero': '0', 'one': '1', 'two': '2', 'three': '3', 'four': '4', 
+                            'five': '5', 'six': '6', 'seven': '7', 'eight': '8', 'nine': '9', 'oh': '0'
+                        };
+                        let parsedText = transcript.toLowerCase();
+                        for (let [word, digit] of Object.entries(map)) {
+                            let regex = new RegExp(`\\b${word}\\b`, 'gi');
+                            parsedText = parsedText.replace(regex, digit);
+                        }
+
+                        // Remove ALL spaces AND punctuation so things like "031." become "031"
+                        const cleanText = parsedText.replace(/[^a-zA-Z0-9]/g, '').toUpperCase();
+                        this.els.searchInput.value = cleanText;
+                        this.showToast(`Heard: ${transcript} -> ${cleanText}`, 'info');
+                        
+                        // Text to Speech Feedback
+                        if (this.isTtsEnabled && cleanText.length > 0) {
+                            // Split string to pronounce numbers individually instead of as one large integer
+                            const utterance = new SpeechSynthesisUtterance(cleanText.split('').join(' '));
+                            window.speechSynthesis.speak(utterance);
+                        }
+
+                        this.handleSearch();
+                    };
+
+                    this.recognition.onerror = (e) => {
+                        if (e.error !== 'no-speech') {
+                            this.showToast(`Voice Error: ${e.error}`, 'error');
+                            this.toggleVoice(false);
+                        }
+                    };
+                } else {
+                    document.getElementById('btn-voice').innerText = "🎤 Voice: Unavailable";
+                    document.getElementById('btn-voice').disabled = true;
+                    document.getElementById('btn-voice').classList.add('opacity-50', 'cursor-not-allowed');
+                }
+            },
+
+            // Navigation / UI
+            switchView(viewName) {
+                Object.values(this.views).forEach(v => v.classList.add('hidden-view'));
+                if (viewName === 'startup') this.views.startup.classList.remove('hidden-view');
+                if (viewName === 'main') {
+                    this.views.main.classList.remove('hidden-view');
+                    this.views.search.classList.remove('hidden-view');
+                    this.els.searchInput.focus();
+                }
+            },
+
+            showToast(message, type = 'success') {
+                const container = document.getElementById('toast-container');
+                const toast = document.createElement('div');
+                const colors = {
+                    success: 'bg-emerald-500',
+                    error: 'bg-red-500',
+                    warning: 'bg-amber-500',
+                    info: 'bg-blue-500'
+                };
+                toast.className = `${colors[type]} text-white px-6 py-3 rounded-lg shadow-lg font-medium transition-opacity duration-300 transform translate-y-0 opacity-100`;
+                toast.innerText = message;
+                
+                container.appendChild(toast);
+                setTimeout(() => {
+                    toast.classList.add('opacity-0', '-translate-y-2');
+                    setTimeout(() => toast.remove(), 300);
+                }, 3000);
+            },
+
+            setStatus(msg, isError = false) {
+                this.els.status.innerText = msg;
+                this.els.status.className = `mt-4 text-lg font-medium h-6 ${isError ? 'text-red-500' : 'text-emerald-500'}`;
+            },
+
+            updateStatsUI() {
+                document.getElementById('stat-code').innerText = this.currentCode;
+                document.getElementById('stat-processed').innerText = this.processedCount;
+                document.getElementById('stat-total').innerText = this.totalRecords;
+                
+                // Update history
+                this.els.history.innerHTML = '';
+                const recentLogs = this.historyLogs.slice(-20).reverse();
+                recentLogs.forEach(log => {
+                    const div = document.createElement('div');
+                    
+                    if (log.isUndo) {
+                        div.className = 'history-item text-amber-600';
+                    } else if (log.isNew) {
+                        div.className = 'history-item text-red-600 font-bold';
+                    } else {
+                        div.className = 'history-item text-slate-700 font-medium';
+                    }
+                    
+                    div.innerText = log.text;
+                    
+                    if (!log.isUndo && log.rowIdx !== undefined) {
+                        div.title = "Click to edit this record";
+                        div.onclick = () => this.promptEditRecord(log.rowIdx);
+                    }
+                    this.els.history.appendChild(div);
+                });
+            },
+
+            // Core Logic
+            async startSession() {
+                const fileInput = document.getElementById('file-input');
+                const yearInput = document.getElementById('entry-year').value.trim();
+                const codeInput = document.getElementById('entry-code').value.trim();
+
+                if (!fileInput.files.length) return this.showToast("Please select an Excel file", "error");
+                if (!yearInput || !codeInput) return this.showToast("Please enter Academic Year and Starting Code", "error");
+
+                this.sessionYear = yearInput;
+                this.currentCode = codeInput;
+                this.fileName = fileInput.files[0].name;
+
+                try {
+                    const data = await fileInput.files[0].arrayBuffer();
+                    this.workbook = XLSX.read(data, {type: 'array'});
+                    this.sheetName = this.workbook.SheetNames[0];
+                    const sheet = this.workbook.Sheets[this.sheetName];
+                    
+                    // Parse as array of arrays (rows and cols)
+                    this.aoa = XLSX.utils.sheet_to_json(sheet, {header: 1, defval: ""});
+                    
+                    this.parseHeaders();
+                    this.buildCache();
+                    
+                    document.getElementById('stat-year').innerText = this.sessionYear;
+                    document.getElementById('stat-total').innerText = this.totalRecords;
+                    this.updateStatsUI();
+                    
+                    this.switchView('main');
+                } catch (e) {
+                    this.showToast(`Error reading file: ${e.message}`, 'error');
+                }
+            },
+
+            parseHeaders() {
+                if (this.aoa.length === 0) throw new Error("Excel file is empty");
+                const headers = this.aoa[0].map(h => String(h).toLowerCase());
+                
+                this.matColIdx = headers.findIndex(h => h.includes("matricule"));
+                this.codeColIdx = headers.findIndex(h => h.includes("header code") || h.includes("code"));
+
+                if (this.matColIdx === -1) throw new Error("Could not find a 'Matricule' column");
+                if (this.codeColIdx === -1) throw new Error("Could not find a 'Header Code' column");
+            },
+
+            buildCache() {
+                this.dataCache = [];
+                this.totalRecords = 0;
+                this.processedCount = 0;
+
+                for (let r = 1; r < this.aoa.length; r++) { // Skip header row 0
+                    const row = this.aoa[r];
+                    if (row.length === 0) continue;
+
+                    let mat = row[this.matColIdx];
+                    let code = row[this.codeColIdx];
+
+                    if (mat && String(mat).trim() !== "") {
+                        mat = String(mat).trim();
+                        code = (code && String(code).trim() !== "") ? String(code).trim() : null;
+
+                        this.dataCache.push({
+                            rowIdx: r,
+                            mat: mat,
+                            code: code
+                        });
+
+                        this.totalRecords++;
+                        if (code) this.processedCount++;
+                    }
+                }
+            },
+
+            handleSearch() {
+                const query = this.els.searchInput.value.trim();
+                if (!query) return;
+
+                this.els.searchInput.value = ''; // clear immediately
+                this.resetSearchView(); // ensure search view is active
+
+                const cleanQuery = query.replace(/\s+/g, '').toLowerCase();
+                const matches = this.dataCache.filter(d => d.mat.toLowerCase().includes(cleanQuery));
+
+                if (matches.length === 0) {
+                    this.promptCreateNew(cleanQuery);
+                } else if (matches.length === 1) {
+                    this.processSingleMatch(matches[0]);
+                } else {
+                    this.processMultipleMatches(matches, query);
+                }
+            },
+
+            processSingleMatch(match) {
+                if (match.code) {
+                    this.promptReplace(match);
+                } else {
+                    this.assignCode(match);
+                }
+            },
+
+            processMultipleMatches(matches, originalQuery) {
+                const autoMatch = document.getElementById('cb-auto-match').checked;
+                
+                if (autoMatch) {
+                    const yearRegex = /(?:20)?(\d{2})/;
+                    const yearMatches = matches.filter(m => {
+                        const extracted = m.mat.match(yearRegex);
+                        return extracted && extracted[1] === this.sessionYear;
+                    });
+
+                    if (yearMatches.length === 1) {
+                        this.showToast(`⚡ Auto-matched year ${this.sessionYear}`, 'success');
+                        this.processSingleMatch(yearMatches[0]);
+                        return;
+                    }
+                }
+
+                // Check for duplicates
+                const matTexts = matches.map(m => m.mat.toLowerCase());
+                const isDuplicate = new Set(matTexts).size === 1;
+
+                this.views.search.classList.add('hidden-view');
+                this.views.resolution.classList.remove('hidden-view');
+                
+                this.els.resTitle.innerText = isDuplicate 
+                    ? `⚠️ Duplicate Matricules found for '${originalQuery}'`
+                    : `🔍 Multiple matches found for '${originalQuery}'`;
+                this.els.resTitle.className = "text-2xl font-bold text-amber-500 mb-2";
+                
+                this.els.resOptions.innerHTML = '';
+
+                matches.forEach(m => {
+                    const btn = document.createElement('button');
+                    btn.className = "w-full text-left bg-slate-100 hover:bg-slate-200 border border-slate-300 rounded-lg p-4 transition-colors text-slate-700 font-medium";
+                    btn.innerText = `Row ${m.rowIdx + 1}: ${m.mat} ${m.code ? `(Has Code: ${m.code})` : ''}`;
+                    btn.onclick = () => {
+                        this.resetSearchView();
+                        this.processSingleMatch(m);
+                    };
+                    this.els.resOptions.appendChild(btn);
+                });
+
+                const cancelBtn = document.createElement('button');
+                cancelBtn.className = "w-full bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold py-3 rounded-lg mt-4";
+                cancelBtn.innerText = "Cancel & Return";
+                cancelBtn.onclick = () => this.resetSearchView();
+                this.els.resOptions.appendChild(cancelBtn);
+            },
+
+            promptCreateNew(query) {
+                this.views.search.classList.add('hidden-view');
+                this.views.resolution.classList.remove('hidden-view');
+                
+                this.els.resTitle.innerText = "❌ Matricule Not Found";
+                this.els.resTitle.className = "text-2xl font-bold text-red-500 mb-2";
+                this.els.resSubtitle.innerText = `No match for '${query}'. Would you like to create a new record?`;
+                
+                // Formulate the proposed matricule
+                let proposedMat = `UBA${this.sessionYear}${query}`.toUpperCase();
+                
+                this.els.resOptions.innerHTML = `
+                    <div class="w-full text-left bg-slate-50 border border-slate-200 rounded-lg p-4 mb-4">
+                        <label class="block text-sm font-bold text-slate-700 mb-2">Confirm New Matricule:</label>
+                        <input type="text" id="new-mat-input" value="${proposedMat}" class="w-full border-2 border-blue-300 rounded-md px-4 py-3 text-xl font-bold uppercase text-center focus:outline-none focus:border-blue-500">
+                    </div>
+                `;
+                
+                const createBtn = document.createElement('button');
+                createBtn.className = "w-full bg-emerald-500 hover:bg-emerald-600 text-white font-bold py-3 rounded-lg shadow-md";
+                createBtn.innerText = `Create Record & Assign Code (${this.currentCode})`;
+                createBtn.onclick = () => {
+                    const finalMat = document.getElementById('new-mat-input').value.trim().toUpperCase();
+                    if (!finalMat) return this.showToast("Matricule cannot be empty", "error");
+                    this.createNewRecord(finalMat);
+                };
+
+                const cancelBtn = document.createElement('button');
+                cancelBtn.className = "w-full bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold py-3 rounded-lg mt-2";
+                cancelBtn.innerText = "Cancel";
+                cancelBtn.onclick = () => this.resetSearchView();
+
+                this.els.resOptions.appendChild(createBtn);
+                this.els.resOptions.appendChild(cancelBtn);
+                
+                // Auto focus the input for easy editing
+                setTimeout(() => {
+                    const input = document.getElementById('new-mat-input');
+                    if (input) input.focus();
+                }, 50);
+            },
+
+            createNewRecord(mat) {
+                const exists = this.dataCache.find(m => m.mat.toUpperCase() === mat);
+                if (exists) {
+                    return this.showToast("This matricule already exists in the file!", "error");
+                }
+
+                // Append new row to Array of Arrays
+                const newRow = Array(this.aoa[0].length).fill("");
+                newRow[this.matColIdx] = mat;
+                this.aoa.push(newRow);
+                
+                const newRowIdx = this.aoa.length - 1;
+
+                // Add to internal Cache
+                const match = { rowIdx: newRowIdx, mat: mat, code: null, isNew: true };
+                this.dataCache.push(match);
+                this.totalRecords++;
+                
+                // Proceed to assign it a code immediately
+                this.assignCode(match);
+                this.resetSearchView();
+            },
+
+            promptReplace(match) {
+                this.views.search.classList.add('hidden-view');
+                this.views.resolution.classList.remove('hidden-view');
+                
+                this.els.resTitle.innerText = "⚠️ Warning: Already Coded";
+                this.els.resTitle.className = "text-2xl font-bold text-amber-500 mb-2";
+                this.els.resSubtitle.innerText = `Matricule ${match.mat} already has code: ${match.code}`;
+                
+                this.els.resOptions.innerHTML = '';
+
+                const replaceBtn = document.createElement('button');
+                replaceBtn.className = "w-full bg-red-500 hover:bg-red-600 text-white font-bold py-3 rounded-lg shadow-md";
+                replaceBtn.innerText = `Replace with New Code (${this.currentCode})`;
+                replaceBtn.onclick = () => {
+                    this.resetSearchView();
+                    this.assignCode(match, true);
+                };
+
+                const skipBtn = document.createElement('button');
+                skipBtn.className = "w-full bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold py-3 rounded-lg mt-2";
+                skipBtn.innerText = "Skip / Do Nothing";
+                skipBtn.onclick = () => this.resetSearchView();
+
+                this.els.resOptions.appendChild(replaceBtn);
+                this.els.resOptions.appendChild(skipBtn);
+            },
+            
+            incrementCode(code) {
+                // Matches digits at the end of the string (e.g. "P001" -> matches "001")
+                const endNumMatch = code.match(/(\d+)$/);
+                if (endNumMatch) {
+                    const numStr = endNumMatch[0];
+                    const prefix = code.slice(0, -numStr.length);
+                    const nextNum = parseInt(numStr, 10) + 1;
+                    return prefix + String(nextNum).padStart(numStr.length, '0');
+                }
+                return code; // If it's purely alphabetical (rare edge case)
+            },
+
+            assignCode(match, replace = false) {
+                const oldCode = match.code;
+                const newCode = this.currentCode;
+
+                // Save to undo stack
+                this.undoStack.push({
+                    rowIdx: match.rowIdx,
+                    mat: match.mat,
+                    oldCode: oldCode,
+                    assignedCode: newCode,
+                    oldCurrentCode: this.currentCode
+                });
+
+                // Update Cache
+                match.code = newCode;
+
+                // Update Excel Data (AOA)
+                while (this.aoa[match.rowIdx].length <= this.codeColIdx) {
+                    this.aoa[match.rowIdx].push("");
+                }
+                this.aoa[match.rowIdx][this.codeColIdx] = newCode;
+
+                // Increment Session Code intelligently (maintains prefix)
+                this.currentCode = this.incrementCode(this.currentCode);
+
+                if (!replace && !oldCode) {
+                    this.processedCount++;
+                }
+
+                const prefix = match.isNew ? '✨ NEW: ' : '✓ ';
+
+                // Save complex object to history for editing support
+                this.historyLogs.push({
+                    text: `${prefix}${match.mat} -> ${newCode}`,
+                    mat: match.mat,
+                    code: newCode,
+                    rowIdx: match.rowIdx,
+                    isUndo: false,
+                    isNew: match.isNew || false
+                });
+
+                this.setStatus(`Assigned ${newCode} to ${match.mat}`);
+                this.updateStatsUI();
+            },
+
+            promptEditRecord(rowIdx) {
+                const match = this.dataCache.find(m => m.rowIdx === rowIdx);
+                if (!match) return this.showToast("Record not found", "error");
+
+                this.views.search.classList.add('hidden-view');
+                this.views.resolution.classList.remove('hidden-view');
+                
+                this.els.resTitle.innerText = "✏️ Edit Record Manually";
+                this.els.resTitle.className = "text-2xl font-bold text-blue-600 mb-2";
+                this.els.resSubtitle.innerText = `Update details for Row ${rowIdx + 1}`;
+                
+                this.els.resOptions.innerHTML = `
+                    <div class="w-full text-left bg-slate-50 border border-slate-200 rounded-lg p-4 mb-4 gap-4 flex flex-col">
+                        <div>
+                            <label class="block text-sm font-bold text-slate-700 mb-1">Matricule:</label>
+                            <input type="text" id="edit-mat-input" value="${match.mat}" class="w-full border border-slate-300 rounded-md px-3 py-2 uppercase font-medium focus:outline-none focus:border-blue-500">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-bold text-slate-700 mb-1">Assigned Code:</label>
+                            <input type="text" id="edit-code-input" value="${match.code || ''}" class="w-full border border-slate-300 rounded-md px-3 py-2 uppercase font-medium focus:outline-none focus:border-blue-500">
+                        </div>
+                    </div>
+                `;
+                
+                const saveBtn = document.createElement('button');
+                saveBtn.className = "w-full bg-blue-500 hover:bg-blue-600 text-white font-bold py-3 rounded-lg shadow-md";
+                saveBtn.innerText = "Save Changes";
+                saveBtn.onclick = () => {
+                    const newMat = document.getElementById('edit-mat-input').value.trim().toUpperCase();
+                    const newCode = document.getElementById('edit-code-input').value.trim();
+                    
+                    if (!newMat) return this.showToast("Matricule cannot be empty", "error");
+                    
+                    // Update Cache
+                    match.mat = newMat;
+                    match.code = newCode || null;
+                    
+                    // Update AOA
+                    this.aoa[match.rowIdx][this.matColIdx] = newMat;
+                    while (this.aoa[match.rowIdx].length <= this.codeColIdx) {
+                        this.aoa[match.rowIdx].push("");
+                    }
+                    this.aoa[match.rowIdx][this.codeColIdx] = newCode;
+                    
+                    this.showToast("Record updated manually!", "success");
+                    
+                    // Update history text retroactively
+                    const log = this.historyLogs.find(l => l.rowIdx === match.rowIdx && !l.isUndo);
+                    if (log) {
+                        const prefix = match.isNew ? '✨ NEW: ' : '✓ ';
+                        log.text = `${prefix}${match.mat} -> ${newCode}`;
+                        log.mat = match.mat;
+                        log.code = newCode;
+                    }
+                    
+                    this.updateStatsUI();
+                    this.resetSearchView();
+                };
+
+                const cancelBtn = document.createElement('button');
+                cancelBtn.className = "w-full bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold py-3 rounded-lg mt-2";
+                cancelBtn.innerText = "Cancel";
+                cancelBtn.onclick = () => this.resetSearchView();
+
+                this.els.resOptions.appendChild(saveBtn);
+                this.els.resOptions.appendChild(cancelBtn);
+            },
+
+            undoAction() {
+                if (this.undoStack.length === 0) {
+                    this.showToast("Nothing to undo", "warning");
+                    return;
+                }
+
+                const lastAction = this.undoStack.pop();
+
+                // Revert Cache
+                const match = this.dataCache.find(m => m.rowIdx === lastAction.rowIdx);
+                if (match) match.code = lastAction.oldCode;
+
+                // Revert Excel AOA
+                this.aoa[lastAction.rowIdx][this.codeColIdx] = lastAction.oldCode === null ? "" : lastAction.oldCode;
+
+                // Revert Code Tracker
+                this.currentCode = lastAction.oldCurrentCode;
+
+                if (!lastAction.oldCode) {
+                    this.processedCount--;
+                }
+
+                this.historyLogs.push({
+                    text: `↺ UNDO: ${lastAction.mat} reverted`,
+                    isUndo: true
+                });
+
+                this.showToast(`Undid assignment for ${lastAction.mat}`, "warning");
+                this.updateStatsUI();
+                this.els.searchInput.focus();
+            },
+
+            resetSearchView() {
+                this.views.resolution.classList.add('hidden-view');
+                this.views.search.classList.remove('hidden-view');
+                setTimeout(() => this.els.searchInput.focus(), 10);
+            },
+
+            exportFile() {
+                if (this.aoa.length === 0) return this.showToast("No data to export", "error");
+
+                try {
+                    // Convert Array of Arrays back to Sheet
+                    const newSheet = XLSX.utils.aoa_to_sheet(this.aoa);
+                    this.workbook.Sheets[this.sheetName] = newSheet;
+
+                    // Generate file name
+                    const nameParts = this.fileName.split('.');
+                    const ext = nameParts.pop();
+                    const newName = `${nameParts.join('.')}_Coded.${ext}`;
+
+                    // Trigger download
+                    XLSX.writeFile(this.workbook, newName);
+                    this.showToast("File Exported Successfully!", "success");
+                    this.els.searchInput.focus();
+                } catch(e) {
+                    this.showToast(`Export failed: ${e.message}`, "error");
+                }
+            },
+
+            // Voice Control
+            toggleVoice(forceState = null) {
+                if (!this.recognition) return;
+
+                if (forceState !== null) {
+                    this.isListening = forceState;
+                } else {
+                    this.isListening = !this.isListening;
+                }
+
+                const btn = document.getElementById('btn-voice');
+                
+                if (this.isListening) {
+                    try {
+                        this.recognition.start();
+                        btn.innerText = "🎤 Voice: ON (Listening...)";
+                        btn.classList.remove('bg-slate-600', 'hover:bg-slate-700');
+                        btn.classList.add('bg-red-500', 'hover:bg-red-600', 'animate-pulse');
+                    } catch (e) {
+                        // Already started error handling
+                    }
+                } else {
+                    this.recognition.stop();
+                    btn.innerText = "🎤 Voice: OFF";
+                    btn.classList.remove('bg-red-500', 'hover:bg-red-600', 'animate-pulse');
+                    btn.classList.add('bg-slate-600', 'hover:bg-slate-700');
+                }
+                this.els.searchInput.focus();
+            },
+            
+            toggleTts() {
+                this.isTtsEnabled = !this.isTtsEnabled;
+                const btn = document.getElementById('btn-tts');
+                if (this.isTtsEnabled) {
+                    btn.innerText = "🔊 Speak Back: ON";
+                    btn.classList.remove('bg-indigo-500', 'hover:bg-indigo-600');
+                    btn.classList.add('bg-emerald-500', 'hover:bg-emerald-600');
+                    this.showToast("App will now speak numbers back to you", "info");
+                } else {
+                    btn.innerText = "🔊 Speak Back: OFF";
+                    btn.classList.remove('bg-emerald-500', 'hover:bg-emerald-600');
+                    btn.classList.add('bg-indigo-500', 'hover:bg-indigo-600');
+                }
+                this.els.searchInput.focus();
+            }
+        };
+
+        // Boot
+        window.addEventListener('DOMContentLoaded', () => {
+            app.init();
+        });
+    </script>
+</body>
+</html>
